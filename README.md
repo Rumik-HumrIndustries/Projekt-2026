@@ -26,3 +26,4 @@ V této části by jsem chtěl poděkovat Chatbotovi Google Gemini za ochotu př
 
 5)Citace
 --------------------
+Google. (2026). Gemini (verze z podzimu 2026) [Velký jazykový model]. google.com
