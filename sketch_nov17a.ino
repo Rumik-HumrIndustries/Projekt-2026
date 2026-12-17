@@ -1,0 +1,204 @@
+#include <Arduino.h>
+#include <U8g2lib.h>
+#include <Wire.h>
+#include <ThreeWire.h>
+#include <RtcDS1302.h>
+#include <HID-Project.h>
+
+const unsigned char gamepad_bits[] PROGMEM = {
+  0x00, 0x00, 0x00, 0x60, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x60, 0x00, 0x00, 0x00, 0x00,
+  0x00, 0xf8, 0x1f, 0x60, 0x80, 0xff, 0x01, 0x00, 0x00, 0xf8, 0x1f, 0x60, 0x80, 0xff, 0x01, 0x00,
+  0x00, 0x00, 0x00, 0x60, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xff, 0xff, 0xff, 0x0f, 0x00, 0x00,
+  0x00, 0xf0, 0xff, 0xff, 0xff, 0xff, 0x00, 0x00, 0x00, 0xfc, 0xff, 0xff, 0xff, 0xff, 0x03, 0x00,
+  0x00, 0xfe, 0xff, 0xff, 0xff, 0xff, 0x07, 0x00, 0x00, 0xff, 0xff, 0xff, 0xff, 0xf7, 0x0f, 0x00,
+  0x80, 0xff, 0xff, 0xff, 0xff, 0xe3, 0x1f, 0x00, 0xc0, 0x3f, 0xfc, 0xff, 0xff, 0xc1, 0x3f, 0x00,
+  0xc0, 0x3f, 0xfc, 0xff, 0xff, 0xe3, 0x3f, 0x00, 0xe0, 0x3f, 0xfc, 0xff, 0xff, 0xf7, 0x7f, 0x00,
+  0xe0, 0x07, 0xe0, 0xff, 0xbf, 0xff, 0x7e, 0x00, 0xe0, 0x07, 0xe0, 0xff, 0x1f, 0x7f, 0x7c, 0x00,
+  0xe0, 0x07, 0xe0, 0x61, 0x08, 0x3e, 0x78, 0x00, 0xf0, 0x07, 0xe0, 0x61, 0x18, 0x7f, 0xfc, 0x00,
+  0xe0, 0x3f, 0xfc, 0xff, 0xbf, 0xff, 0x7e, 0x00, 0xe0, 0x3f, 0xfc, 0xff, 0xff, 0xf7, 0x7f, 0x00,
+  0xe0, 0x3f, 0xfc, 0xff, 0xff, 0xe3, 0x7f, 0x00, 0xe0, 0xff, 0xff, 0xff, 0xff, 0xc1, 0x7f, 0x00,
+  0xc0, 0xff, 0xff, 0xff, 0xff, 0xe3, 0x3f, 0x00, 0xe0, 0xff, 0xff, 0xff, 0xff, 0xf7, 0x7f, 0x00,
+  0xe0, 0xff, 0xff, 0xff, 0xff, 0xff, 0x7f, 0x00, 0xf0, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x00,
+  0xf0, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x00, 0xf0, 0xff, 0x7f, 0x00, 0xe0, 0xff, 0xff, 0x00,
+  0xf8, 0xff, 0x1f, 0x00, 0x80, 0xff, 0xff, 0x01, 0xf0, 0xff, 0x03, 0x00, 0x00, 0xfc, 0xff, 0x00,
+  0xf0, 0xff, 0x03, 0x00, 0x00, 0xfc, 0xff, 0x00, 0xf0, 0xff, 0x01, 0x00, 0x00, 0xf8, 0xff, 0x00,
+  0xe0, 0xff, 0x00, 0x00, 0x00, 0xf0, 0x7f, 0x00, 0xc0, 0x7f, 0x00, 0x00, 0x00, 0xe0, 0x3f, 0x00,
+  0x80, 0x3f, 0x00, 0x00, 0x00, 0xc0, 0x1f, 0x00, 0x00, 0x04, 0x00, 0x00, 0x00, 0x00, 0x02, 0x00,
+  0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+  0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00
+};
+
+ThreeWire realClock (8, 9, 10);
+RtcDS1302<ThreeWire> Rtc(realClock);
+
+U8G2_SH1107_SEEED_128X128_1_HW_I2C u8g2(U8G2_R0, /* reset=*/ U8X8_PIN_NONE);
+
+const char* daysWeek[] = {"Sunday", "Monday", "Tuesday", "Wednesday","Thursday", "Friday", "Saturday" };
+
+int ChSelector = 0;     //Rotary encoder related stuff
+const int RoEnButton = 13;
+unsigned long lastRoEnPress = 0;
+String selBitMap = "66, 12, 60, 40, gamepad_bits";
+
+unsigned long lastAnimTime = 0;   //Spining globe animation
+const int animSpeed = 60;
+float globeAngle = 0.0;
+
+int keyboard1 =5;  //definování tlačítek na klávesnici (mapování)
+int keyboard2 =6;
+int keyboard3 =7;
+/*int keyboard4 =;
+int keyboard5 =;
+int keyboard6 =;
+int keyboard7 =;
+int keyboard8 =;*/
+
+void setup(void) {
+  Rtc.Begin();
+
+  pinMode(RoEnButton, INPUT_PULLUP);
+
+  pinMode(keyboard1, INPUT_PULLUP);
+  pinMode(keyboard2, INPUT_PULLUP);
+  pinMode(keyboard3, INPUT_PULLUP);
+  /*pinMode(keyboard4, INPUT_PULLUP);
+  pinMode(keyboard5, INPUT_PULLUP);
+  pinMode(keyboard6, INPUT_PULLUP);
+  pinMode(keyboard7, INPUT_PULLUP);
+  pinMode(keyboard8, INPUT_PULLUP);*/
+
+  if (Rtc.GetIsWriteProtected()) {
+    Rtc.SetIsWriteProtected(false);
+  }
+  if (!Rtc.GetIsRunning()) {
+    Rtc.SetIsRunning(true);
+  }
+
+  RtcDateTime compiled = RtcDateTime(__DATE__, __TIME__);
+  if (!Rtc.IsDateTimeValid()) {
+    Rtc.SetDateTime(compiled);
+  }
+
+  Consumer.begin();
+
+  u8g2.begin();
+}
+
+void loop(void) {
+  if(millis() - lastAnimTime >= animSpeed){
+    lastAnimTime = millis();
+    globeAngle += 0.04;
+    if(globeAngle >= PI / 2.0){
+      globeAngle -= PI / 2.0;
+    }
+  }
+
+  RtcDateTime now = Rtc.GetDateTime();
+
+  switchChanel();
+
+  keyboard();
+
+  u8g2.firstPage();
+  do {
+   displayDate(now);
+   drawSpinningGlobe();
+   u8g2.drawXBMP(66, 12, 60, 40, gamepad_bits);
+  } while ( u8g2.nextPage());
+  delay(10);
+}
+
+void displayDate(RtcDateTime now){
+
+  u8g2.setFont(u8g2_font_logisoso30_tn);
+  u8g2.drawFrame(64,0, 64, 64);
+  u8g2.drawFrame(65,1, 62, 62);
+  u8g2.drawFrame(0, 64, 128, 64);
+  u8g2.drawFrame(1, 65, 126, 62);
+  u8g2.setCursor(8,100);
+  if(now.Hour() < 10){
+   u8g2.print("0");
+  }
+  u8g2.print(now.Hour());
+  u8g2.print(":");
+  if(now.Minute() < 10){
+    u8g2.print("0");
+  }
+  u8g2.print(now.Minute());
+    
+  u8g2.setCursor(95,100);
+  u8g2.setFont(u8g2_font_t0_22_tn);
+   if(now.Second() < 10){
+     u8g2.print("0");
+   }
+  u8g2.print(now.Second());
+
+  u8g2.setFont(u8g2_font_t0_22_tr);
+  char dateString[20];
+  snprintf(dateString, sizeof(dateString), "%s%d",daysWeek[now.DayOfWeek()], now.Day());
+  int dayWidth = u8g2.getStrWidth(dateString);
+  u8g2.setCursor(((128 - dayWidth) / 2), 120);
+  u8g2.print(daysWeek[now.DayOfWeek()]);
+  u8g2.print(now.Day());
+    
+}
+
+void drawSpinningGlobe() {
+  int cx = 32; // Střed X (v levém rohu 64x64)
+  int cy = 32; // Střed Y
+  int r = 27;  // Poloměr zeměkoule (průměr 54 px)
+
+  // 1. Vnější obrys zeměkoule
+  u8g2.drawCircle(cx, cy, r);
+
+  // 2. Rovnoběžky (rovník a obratníky)
+  u8g2.drawLine(cx - r, cy, cx + r, cy); // Rovník
+  
+  // Horní a dolní rovnoběžka (vypočítaná šířka tětivy kružnice)
+  int latY = 14; 
+  int latW = sqrt(r * r - latY * latY); 
+  u8g2.drawLine(cx - latW, cy - latY, cx + latW, cy - latY); // Severní šířka
+  u8g2.drawLine(cx - latW, cy + latY, cx + latW, cy + latY); // Jižní šířka
+
+  // 3. Rotující poledníky (vykreslené jako elipsy měnící šířku podle úhlu)
+  for (int i = 0; i < 4; i++) {
+    float currentAngle = globeAngle + (i * (PI / 4.0));
+    int rx = abs((int)(r * cos(currentAngle))); // Šířka elipsy
+    if (rx == 0){
+      u8g2.drawLine(cx, cy - r, cx ,cy +r);
+    }
+    else{
+      u8g2.drawEllipse(cx, cy, rx, r);
+    }
+  }
+}
+
+void switchChanel(){
+  if(digitalRead(RoEnButton) == LOW && (millis() - lastRoEnPress > 300)){
+    lastRoEnPress = millis();
+    ChSelector++;
+    if(ChSelector > 3){
+      ChSelector = 0;
+    }
+  }
+  if(ChSelector == 0){
+    selBitMap = "66, 12, 60, 40, gamepad_bits";
+  }
+  else{
+    selBitMap = "0";
+  }
+}
+
+void keyboard(){
+  if(digitalRead(keyboard1) == LOW){
+    Consumer.write(MEDIA_NEXT);
+    delay(20);
+  }
+  if(digitalRead(keyboard2) == LOW){
+    Consumer.write(MEDIA_PLAY_PAUSE);
+    delay(20);
+  }if(digitalRead(keyboard3) == LOW){
+    Consumer.write(MEDIA_PREVIOUS);
+    delay(20);
+  }
+}
