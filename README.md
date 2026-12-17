@@ -27,3 +27,13 @@ V této části by jsem chtěl poděkovat Chatbotovi Google Gemini za ochotu př
 5)Citace
 --------------------
 Google. (2026). Gemini (verze z podzimu 2026) [Velký jazykový model]. google.com
+
+6)Foto a video dokumentace
+----------------------
+<img width="2160" height="2880" alt="IMG_2980" src="https://github.com/user-attachments/assets/83915feb-d7a9-436f-aeff-83069c91f0a2" />
+
+
+https://github.com/user-attachments/assets/5435ca01-da47-440f-b699-feba2e8b7958
+
+<img width="2160" height="2880" alt="image" src="https://github.com/user-attachments/assets/d8a61cfe-a311-4ea4-93ad-25e9e8e230fe" />
+
